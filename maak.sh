@@ -6,8 +6,8 @@ P=${1:?provincie, zoals Geofabrik die schrijft, bijvoorbeeld noord-brabant}
 W=werk/$P; OUT=uit
 mkdir -p "$W/tiles" "$OUT"
 G=https://download.geofabrik.de/europe/netherlands
-[ -s "$W/osm.pbf" ] || curl -fsSL --retry 3 -o "$W/osm.pbf" "$G/$P-latest.osm.pbf"
-[ -s "$W/gebied.poly" ] || curl -fsSL --retry 3 -o "$W/gebied.poly" "$G/$P.poly"
+[ -s "$W/osm.pbf" ] || curl -fsSL --retry 8 --retry-all-errors --retry-delay 20 -o "$W/osm.pbf" "$G/$P-latest.osm.pbf"
+[ -s "$W/gebied.poly" ] || curl -fsSL --retry 8 --retry-all-errors --retry-delay 20 -o "$W/gebied.poly" "$G/$P.poly"
 python3 -I gebied.py "$W/gebied.poly" "$W/gebied.geojson"
 
 # De kaart: een uitsnede uit de dagelijkse wereldkaart van Protomaps, tot en met zoom 15 (met losse gebouwen).
