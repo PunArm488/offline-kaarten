@@ -7,8 +7,9 @@ W=werk/$P; OUT=uit
 mkdir -p "$W/tiles" "$OUT"
 G=https://download.geofabrik.de/europe/netherlands
 [ -s "$W/osm.pbf" ] || curl -fsSL --retry 8 --retry-all-errors --retry-delay 20 -o "$W/osm.pbf" "$G/$P-latest.osm.pbf"
-[ -s "$W/gebied.poly" ] || curl -fsSL --retry 8 --retry-all-errors --retry-delay 20 -o "$W/gebied.poly" "$G/$P.poly"
-python3 -I gebied.py "$W/gebied.poly" "$W/gebied.geojson"
+# Voor België staan osm.pbf en gebied.geojson al klaar (zie belgie.py).
+[ -s "$W/gebied.geojson" ] || [ -s "$W/gebied.poly" ] || curl -fsSL --retry 8 --retry-all-errors --retry-delay 20 -o "$W/gebied.poly" "$G/$P.poly"
+[ -s "$W/gebied.geojson" ] || python3 -I gebied.py "$W/gebied.poly" "$W/gebied.geojson"
 
 # De kaart: een uitsnede uit de dagelijkse wereldkaart van Protomaps, tot en met zoom 15 (met losse gebouwen).
 for i in 1 2 3 4 5 6; do

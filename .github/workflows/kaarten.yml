@@ -1,9 +1,6 @@
-# Maakt de kaarten van de provincies en zet ze klaar als nieuwe uitgave. Draait bij een wijziging en elke eerste dag van de maand.
+# Maakt de kaarten van de provincies en zet ze klaar als nieuwe uitgave. Draait elke eerste dag van de maand, of met de hand.
 name: Kaarten maken
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**.md']
   schedule:
     - cron: '17 3 1 * *'
   workflow_dispatch:

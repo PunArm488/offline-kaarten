@@ -1,0 +1,97 @@
+# Maakt de kaarten van de Belgische provincies en Brussel. Geofabrik heeft één bestand voor heel België, dus eerst knippen.
+# De uitgave wordt niet "latest": dat blijft Nederland, want oudere versies van de app kijken daar.
+name: Kaarten van België maken
+on:
+  push:
+    branches: [main]
+    paths: [belgie.py, .github/workflows/belgie.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  knippen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: '3.12' }
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -yq osmium-tool
+          pip install -q osmium==4.4.0 shapely==2.1.2
+      - run: |
+          haal() { curl -fsSL --retry 8 --retry-all-errors --retry-delay 20 "$@"; }
+          G=https://download.geofabrik.de/europe
+          haal -o belgie.osm.pbf "$G/belgium-latest.osm.pbf"
+          mkdir polys
+          haal --remote-name-all --output-dir polys "$G/netherlands/{drenthe,flevoland,friesland,gelderland,groningen,limburg,noord-brabant,noord-holland,overijssel,utrecht,zeeland,zuid-holland}.poly"
+      - run: python3 belgie.py belgie.osm.pbf polys && ls -l werk/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: randen, path: uit/randen-nederland.json, retention-days: 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: bron-antwerpen, path: werk/antwerpen, compression-level: 0, retention-days: 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: bron-belgisch-limburg, path: werk/belgisch-limburg, compression-level: 0, retention-days: 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: bron-brussel, path: werk/brussel, compression-level: 0, retention-days: 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: bron-henegouwen, path: werk/henegouwen, compression-level: 0, retention-days: 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: bron-luik, path: werk/luik, compression-level: 0, retention-days: 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: bron-luxemburg, path: werk/luxemburg, compression-level: 0, retention-days: 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: bron-namen, path: werk/namen, compression-level: 0, retention-days: 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: bron-oost-vlaanderen, path: werk/oost-vlaanderen, compression-level: 0, retention-days: 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: bron-vlaams-brabant, path: werk/vlaams-brabant, compression-level: 0, retention-days: 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: bron-waals-brabant, path: werk/waals-brabant, compression-level: 0, retention-days: 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: bron-west-vlaanderen, path: werk/west-vlaanderen, compression-level: 0, retention-days: 1 }
+  provincie:
+    needs: knippen
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        p: [antwerpen, belgisch-limburg, brussel, henegouwen, luik, luxemburg, namen, oost-vlaanderen, vlaams-brabant, waals-brabant, west-vlaanderen]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: '3.12' }
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with: { go-version: stable, cache: false }
+      - run: |
+          pip install -q pyvalhalla==3.9.3 osmium==4.4.0
+          GOBIN=/usr/local/bin go install github.com/protomaps/go-pmtiles@v1.31.2
+          mv /usr/local/bin/go-pmtiles /usr/local/bin/pmtiles
+      - run: gh run download "$GITHUB_RUN_ID" --name "bron-${{ matrix.p }}" --dir "werk/${{ matrix.p }}"
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - run: ./maak.sh ${{ matrix.p }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: 'kaart-${{ matrix.p }}', path: uit, compression-level: 0, retention-days: 1 }
+  uitgeven:
+    needs: provincie
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          TAG=belgie-${{ github.run_number }}
+          gh run download "$GITHUB_RUN_ID" --dir los --pattern 'kaart-*'
+          gh run download "$GITHUB_RUN_ID" --dir los --name randen
+          mkdir uit && mv los/kaart-*/* los/randen-nederland.json uit/
+          python3 -I lijst.py samen uit "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/"
+          rm uit/*.lijst.json
+          gh release create "$TAG" uit/* --latest=false --target "$GITHUB_SHA" --title "Kaarten van België $(date +%F)" --notes "Kaarten, routes en herkenningspunten per provincie. © OpenStreetMap-bijdragers, beschikbaar onder de Open Database License (ODbL)."

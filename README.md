@@ -1,6 +1,6 @@
 # Offline kaarten
 
-Kaartbestanden per provincie van Nederland, voor gebruik zonder internet. Elke maand opnieuw gemaakt; de nieuwste staan bij [Releases](../../releases/latest).
+Kaartbestanden per provincie van Nederland en België, voor gebruik zonder internet. De nieuwste van Nederland staan bij [Releases](../../releases/latest), die van België bij de uitgaven die beginnen met `belgie-`.
 
 Per provincie:
 
