@@ -38,17 +38,15 @@ for o in osmium.FileProcessor("werk/grenzen.osm.pbf").with_areas():
 mist = set(PROVINCIES.values()) - set(grens)
 if mist: sys.exit(f"Geen grens gevonden voor: {', '.join(sorted(mist))}")
 
-knip = []
 for p, g in sorted(grens.items()):
     os.makedirs(f"werk/{p}", exist_ok=True); km = MARGE.get(p, 3); ruim = ruimer(g, km)
     if ruim.geom_type == "Polygon": ruim = MultiPolygon([ruim])
     ruim = MultiPolygon([type(d)(d.exterior) for d in ruim.geoms])
     bewaar(f"werk/{p}/gebied.geojson", {"type": "Feature", "properties": {}, "geometry": mapping(ruim)})
     bewaar(f"werk/{p}/rand.json", {"land": "BE", "marge": km, "rand": rand(g)})
-    knip.append({"output": f"{p}/osm.pbf", "polygon": {"file_name": os.path.abspath(f"werk/{p}/gebied.geojson"), "file_type": "geojson"}})
-    print(p, "opp", round(g.area * 111.32 * BREED * 110.54), "km2,", sum(map(len, rand(g))), "punten")
-bewaar("werk/knip.json", {"directory": os.path.abspath("werk"), "extracts": knip})
-subprocess.run(["osmium", "extract", "-c", "werk/knip.json", "-s", "smart", "--overwrite", bron], check=True)
+    print(p, "opp", round(g.area * 111.32 * BREED * 110.54), "km2,", sum(map(len, rand(g))), "punten", flush=True)
+    # Eén voor één: allemaal tegelijk past niet in het geheugen van de GitHub-machine.
+    subprocess.run(["osmium", "extract", "--no-progress", "-p", f"werk/{p}/gebied.geojson", "-s", "smart", "-o", f"werk/{p}/osm.pbf", "--overwrite", bron], check=True)
 
 # De Nederlandse grenzen in het klein. Wat in België ligt gaat eraf, zodat een plek bij de grens bij het goede land hoort.
 belgie, nl = ops.unary_union(list(grens.values())), {}
